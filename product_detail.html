@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detalhes do Produto</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <style>
+        /* Adicione estes novos estilos */
+        .zoom-container {
+            position: relative;
+            width: fit-content;
+        }
+
+        .zoom-lens {
+            position: absolute;
+            border: 2px solid #d4d4d4;
+            width: 100px;
+            height: 100px;
+            background-color: rgba(255, 255, 255, 0.3);
+            cursor: none;
+            display: none;
+        }
+
+        .zoom-result {
+            position: absolute;
+            top: 0;
+            right: -110%;
+            width: 500px;
+            height: 500px;
+            background-size: 200%;
+            background-repeat: no-repeat;
+            display: none;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <div onclick="window.location.href='/'" class="logo-text">BRAGOON</div>
+        </div>
+        <nav>
+            <ul>
+                <li><a href="/">Voltar</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="product-detail-container">
+        <div class="product-main-info">
+            <div class="zoom-container">
+                <img src="" alt="Imagem do Produto" id="product-image">
+                <div class="zoom-lens" id="zoom-lens"></div>
+                <div class="zoom-result" id="zoom-result"></div>
+            </div>
+            <div class="product-info">
+                <h1></h1>
+            </div>
+            <div class="product-price">
+                <p>Menor preço:</p>
+                <h2></h2>
+            </div>
+        </div>
+
+        <div class="store-listings">
+            <h2>Disponível em:</h2>
+            <!-- Lista de lojas será preenchida pelo JS -->
+        </div>
+    </main>
+
+    <script>
+          function initImageZoom() {
+            const img = document.getElementById('product-image');
+            const lens = document.getElementById('zoom-lens');
+            const result = document.getElementById('zoom-result');
+
+            // Configurar a imagem ampliada
+            const zoomFactor = 2;
+            result.style.backgroundImage = `url(${img.src})`;
+
+            img.addEventListener('mouseenter', () => {
+                lens.style.display = 'block';
+                result.style.display = 'block';
+            });
+
+            img.addEventListener('mouseleave', () => {
+                lens.style.display = 'none';
+                result.style.display = 'none';
+            });
+
+            img.addEventListener('mousemove', (e) => {
+                const rect = img.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                // Posicionar a lente
+                lens.style.left = `${x - 50}px`;
+                lens.style.top = `${y - 50}px`;
+
+                // Calcular fundo do zoom
+                const bgX = (x / img.width) * 100;
+                const bgY = (y / img.height) * 100;
+                
+                // Atualizar posição do zoom
+                result.style.backgroundPosition = `${bgX}% ${bgY}%`;
+                result.style.backgroundSize = `${img.width * zoomFactor}px ${img.height * zoomFactor}px`;
+            });
+        }
+        // Cache de produtos
+        let produtosCache = null;
+
+        async function loadProdutos() {
+            if (produtosCache) return produtosCache;
+            
+            try {
+                const response = await fetch('produtos.csv');
+                const csvData = await response.text();
+                produtosCache = Papa.parse(csvData, { header: true }).data;
+                return produtosCache;
+            } catch (error) {
+                console.error('Erro ao carregar CSV:', error);
+                return [];
+            }
+        }
+
+        // Carrega produtos e processa
+        loadProdutos().then(produtos => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = parseInt(urlParams.get('productId'));  // Pega o ID numérico
+
+            // Busca exata pelo ID
+            const produto = produtos.find(p => parseInt(p.product_ID) === productId);
+
+            if (produto) {
+                // Preencher informações principais
+                document.querySelector('h1').textContent = produto.name;
+                document.querySelector('.product-price h2').textContent = produto.price;
+                imgElement.onload = initImageZoom;
+
+                // Preencher lojas
+                const storeListings = document.querySelector('.store-listings');
+                storeListings.innerHTML += `
+                    <div class="store-item">
+                        <div class="store-info">
+                            <span class="store-name">${produto.store}</span>
+                            <span class="store-price">${produto.price}</span>
+                        </div>
+                        <a href="${produto.affiliate_link}" target="_blank" class="store-link">
+                            Ir até loja
+                        </a>
+                    </div>
+                `;
+            } else {
+                alert('Produto não encontrado!');
+                window.location.href = '/';  // Redireciona se não encontrar
+            }
+        }).catch(error => {
+            console.error('Erro no processamento:', error);
+            alert('Erro ao carregar informações do produto');
+        });
+    </script>
+</body>
+</html>
