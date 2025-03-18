@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
         "RX Vega 56", "RX Vega 64", "RX Vega 64 Liquid Cooled",
         "RX 5300", "RX 5300 XT", "RX 5500", "RX 5500 XT", "RX 5600", "RX 5600 XT", "RX 5700", "RX 5700 XT",
         "RX 6400", "RX 6500 XT", "RX 6600", "RX 6600 XT", "RX 6700 XT", "RX 6800", "RX 6800 XT", "RX 6900 XT", "RX 6950 XT",
-        "RX 7600", "RX 7700 XT", "RX 7800 XT","RX 7900 GRE", "RX 7900 XT", "RX 7900 XTX", "RX 9070 XT", "RX 9070 XT"
+        "RX 7600", "RX 7700 XT", "RX 7800 XT","RX 7900 GRE", "RX 7900 XT", "RX 7900 XTX", "RX 9070", "RX 9070 XT"
     ];
 
     const intelGPUs = [
