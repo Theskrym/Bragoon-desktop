@@ -139,7 +139,11 @@
                 // Preencher informações principais
                 document.querySelector('h1').textContent = produto.name;
                 document.querySelector('.product-price h2').textContent = produto.price;
-                imgElement.onload = initImageZoom;
+
+                // Atribuir a imagem do produto
+                const imgElement = document.getElementById('product-image');
+                imgElement.src = produto.image_url; // Supondo que o campo no CSV seja 'image_url'
+                imgElement.onload = initImageZoom; // Inicializar o zoom após carregar a imagem
 
                 // Preencher lojas
                 const storeListings = document.querySelector('.store-listings');
