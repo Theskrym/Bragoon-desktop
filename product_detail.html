@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title class="product-info"></title>>
+    <title></title>>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
     <style>
@@ -133,6 +133,7 @@
             if (produto) {
                 // Preencher informações principais
                 document.querySelector('h1').textContent = produto.name;
+                document.title = produto.name + " - BRAGOON"; // Atualiza o título da aba
                 document.querySelector('.product-price h2').textContent = produto.price;
 
                 // Atribuir a imagem do produto
