@@ -94,6 +94,7 @@ function generateDynamicFilters(selectedType) {
             button.innerHTML = 'Mostrar mais ↑';
         }
     }
+    
 
     // Função para gerar filtros dinâmicos com base no componente selecionado
     function generateDynamicFilters(selectedType) {
@@ -266,7 +267,24 @@ searchInput.addEventListener('input', () => {
         const selectedType = dropdown.value.toLowerCase(); // Obtém o tipo selecionado no dropdown
         const searchTerm = searchInput.value.toLowerCase();
         const sortOrder = sortSelect.value;
-    
+        const typeOptions = {};
+        const cards = document.querySelectorAll('.part-card');
+        
+        cards.forEach(card => {
+            const menu = card.getAttribute('data-menu');
+            const type = card.getAttribute('data-type');
+            
+            if (!typeOptions[menu]) {
+                typeOptions[menu] = [];
+            }
+            if (!typeOptions[menu].includes(type)) {
+                typeOptions[menu].push(type);
+            }
+        });
+        
+        // Agora podemos usar typeOptions para preencher nossos dropdowns
+        initializeDropdowns(typeOptions);
+        
         // Filtra os produtos com base no tipo selecionado
         let filtered = allProducts.filter(product =>
             (selectedType === "" || product.type.toLowerCase() === selectedType)
@@ -538,6 +556,43 @@ function removeAlert(alertId) {
 }
 
 // Mostrar modal com detalhes
+
+
+function initializeDropdowns(typeOptions) {
+    const menuSelect = document.getElementById('menu-dropdown');
+    
+    // Adicionar as opções de menu
+    Object.keys(typeOptions).forEach(menu => {
+        const option = document.createElement('option');
+        option.value = menu;
+        option.textContent = menu.replace(/_/g, ' ').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        menuSelect.appendChild(option);
+    });
+    
+    // Configurar o event listener para o dropdown de menu
+    menuSelect.addEventListener('change', () => updateTypeDropdown(typeOptions));
+}
+
+function updateTypeDropdown(typeOptions) {
+    const menuSelect = document.getElementById('menu-dropdown');
+    const typeSelect = document.getElementById('type-dropdown');
+    const selectedMenu = menuSelect.value;
+    
+    // Limpar as opções atuais
+    typeSelect.innerHTML = '<option value="">TODOS OS TIPOS</option>';
+    
+    // Adicionar novas opções baseadas no menu selecionado
+    if (selectedMenu && typeOptions[selectedMenu]) {
+        typeOptions[selectedMenu].forEach(type => {
+            const option = document.createElement('option');
+            option.value = type;
+            option.textContent = type.replace(/_/g, ' ').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            typeSelect.appendChild(option);
+        });
+    }
+    
+    filterProducts();
+}
 function showProductModal(productData) {
     const productName = productData.element.querySelector('h3').textContent;
 
