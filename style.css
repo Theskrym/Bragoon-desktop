@@ -548,3 +548,67 @@ footer {
 .footer-section a:hover {
     color: #b08c43; /* Marrom dourado */
 }
+
+/* Adicione ao seu style.css */
+.dropdown-navbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px;
+    background-color: #9a7360;
+}
+
+.menu-group {
+    position: relative;
+    display: inline-block;
+}
+
+.menu-btn {
+    background-color: #b08c43;
+    color: white;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    text-transform: uppercase;
+    min-width: 150px;
+    text-align: center;
+    transition: background-color 0.2s;
+}
+
+.menu-btn:hover {
+    background-color: #9a7360;
+}
+
+.type-dropdown {
+    display: none;
+    position: absolute;
+    background-color: #f9f9f9;
+    min-width: 200px;
+    box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+    z-index: 1;
+    border-radius: 4px;
+}
+
+.type-dropdown a {
+    color: #333;
+    padding: 10px 15px;
+    text-decoration: none;
+    display: block;
+    border-bottom: 1px solid #ddd;
+}
+
+.type-dropdown a:hover {
+    background-color: #e0e0e0;
+}
+
+.type-dropdown a.active {
+    background-color: #007bff;
+    color: white;
+}
+
+/* Mostrar o dropdown quando o botão é hover */
+.menu-group:hover .type-dropdown {
+    display: block;
+}
