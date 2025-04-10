@@ -317,7 +317,6 @@ main {
     line-height: 1.4;
     color: #251708;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     min-height: 40px;
@@ -354,17 +353,33 @@ main {
 
 .rating {
     margin: 0.5rem 0;
-    color: #f7b500;
     font-size: 0.9rem;
+    display: flex;
+    align-items: center;
 }
 
 .rating i {
+    color: #f7b500;
     margin-right: 2px;
+}
+
+.rating .fas.fa-star {
+    color: #f7b500;
+}
+
+.rating .far.fa-star {
+    color: #ddd;
+}
+
+.rating .fas.fa-star-half-alt {
+    color: #f7b500;
+    position: relative;
 }
 
 .rating span {
     color: #666;
     margin-left: 5px;
+    font-size: 0.8rem;
 }
 
 .price-rating-container {

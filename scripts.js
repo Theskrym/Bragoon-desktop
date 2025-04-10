@@ -374,7 +374,35 @@ document.addEventListener('DOMContentLoaded', function() {
 // Sistema de Alertas (Escopo Global)
 // =============================================
 let priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
-
+function renderRating(ratingValue, reviewCount) {
+    const fullStars = Math.floor(ratingValue);
+    const hasHalfStar = (ratingValue - fullStars) >= 0.5;
+    const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+    
+    let starsHTML = '';
+    
+    // Estrelas cheias
+    for (let i = 0; i < fullStars; i++) {
+        starsHTML += '<i class="fas fa-star"></i>';
+    }
+    
+    // Meia estrela
+    if (hasHalfStar) {
+        starsHTML += '<i class="fas fa-star-half-alt"></i>';
+    }
+    
+    // Estrelas vazias
+    for (let i = 0; i < emptyStars; i++) {
+        starsHTML += '<i class="far fa-star"></i>';
+    }
+    
+    return `
+        <div class="rating">
+            ${starsHTML}
+            <span>(${reviewCount})</span>
+        </div>
+    `;
+}
 function createAlert(product, currentPrice) {
     const targetPrice = parseFloat(prompt(`Defina o preço alvo para ${product} (atual: R$ ${currentPrice.toFixed(2)}):`));
 
@@ -403,6 +431,7 @@ function removeAlert(alertId) {
 // =============================================
 // Modal de Produto
 // =============================================
+
 function showProductModal(productData) {
     const productName = productData.element.querySelector('h3').textContent;
     const productImage = productData.element.querySelector('img').src;
