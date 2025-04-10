@@ -271,7 +271,7 @@ main {
     padding: 1rem;
     height: 380px;
     position: relative;
-    background: #FFFFFF; /* Branco */
+    background: #FFFFFF;
     display: flex;
     flex-direction: column;
     transition: transform 0.2s;
@@ -294,8 +294,8 @@ main {
 }
 
 .product-image {
-    height: 160px;
     width: 100%;
+    height: 160px;
     object-fit: contain;
     margin-bottom: 1rem;
     border-radius: 4px;
@@ -315,7 +315,7 @@ main {
 .part-header h3 {
     font-size: 14px;
     line-height: 1.4;
-    color: #251708; /* Marrom escuro */
+    color: #251708;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -333,7 +333,6 @@ main {
     z-index: 2;
 }
 
-/* Store Specific Badges */
 .store-badge.amazon {
     background: #eae705;
     color: #000;
@@ -353,28 +352,58 @@ main {
     margin-top: auto;
 }
 
+.rating {
+    margin: 0.5rem 0;
+    color: #f7b500;
+    font-size: 0.9rem;
+}
+
+.rating i {
+    margin-right: 2px;
+}
+
+.rating span {
+    color: #666;
+    margin-left: 5px;
+}
+
+.price-rating-container {
+    margin-top: auto;
+    margin-bottom: 10px;
+}
+
 .price {
-    color: #251708 !important; /* Marrom escuro */
+    color: #251708 !important;
     font-size: 1.25rem;
     font-weight: 700;
     margin: 0.5rem 0;
 }
 
 .compare-btn {
+    display: block;
     width: 100%;
     padding: 0.75rem;
-    background: #b08c43; /* Marrom dourado */
+    background: #b08c43;
     color: white;
     border: none;
     border-radius: 6px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
+    text-align: center;
+    text-decoration: none;
+    margin-top: auto;
 }
 
 .compare-btn:hover {
-    background: #9a7360; /* Marrom rosado */
+    background: #9a7360;
     transform: translateY(-1px);
+}
+
+.part-details {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
 }
 
 /* Estilos para a página de detalhes do produto */
