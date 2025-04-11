@@ -374,28 +374,6 @@ document.addEventListener('DOMContentLoaded', function() {
 // Sistema de Alertas (Escopo Global)
 // =============================================
 let priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
-
-function sortProducts() {
-    const sortOrder = document.getElementById('sort-select').value;
-    const container = document.getElementById('parts-container');
-    const cards = Array.from(container.querySelectorAll('.part-card'));
-    
-    cards.sort((a, b) => {
-        if (sortOrder === 'price_asc') {
-            return parseFloat(a.getAttribute('data-price')) - parseFloat(b.getAttribute('data-price'));
-        } else if (sortOrder === 'price_desc') {
-            return parseFloat(b.getAttribute('data-price')) - parseFloat(a.getAttribute('data-price'));
-        } else if (sortOrder === 'rating_desc') {
-            return parseFloat(b.getAttribute('data-rating')) - parseFloat(a.getAttribute('data-rating'));
-        }
-        return 0;
-    });
-    
-    // Reorganiza os cards no container
-    cards.forEach(card => container.appendChild(card));
-    updatePagination();
-}
-
 function renderRating(ratingValue, reviewCount) {
     const fullStars = Math.floor(ratingValue);
     const hasHalfStar = (ratingValue - fullStars) >= 0.5;
