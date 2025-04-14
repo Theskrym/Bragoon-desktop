@@ -4,197 +4,140 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detalhes do Produto - BRAGOON</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
-    <style>
-        /* Adicione estes novos estilos */
-        .zoom-container {
-            position: relative;
-            width: fit-content;
-        }
-
-        .zoom-lens {
-            position: absolute;
-            border: 2px solid #d4d4d4;
-            width: 100px;
-            height: 100px;
-            background-color: rgba(255, 255, 255, 0.3);
-            cursor: none;
-            display: none;
-        }
-
-        .zoom-result {
-            position: absolute;
-            top: 0;
-            right: -110%;
-            width: 500px;
-            height: 500px;
-            background-size: 200%;
-            background-repeat: no-repeat;
-            display: none;
-            border: 1px solid #ccc;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            z-index: 1000;
-        }
-    </style>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
     <header>
-        <div class="logo">
-            <div onclick="window.location.href='/'" class="logo-text" style="padding-bottom: 20px;">BRAGOON</div>
+        <div class="navbar-modular">
+            <div class="navbar-left">
+                <ul>
+                    <li><a href="/">Voltar</a></li>
+                </ul>
+            </div>
+            <div class="navbar-center">
+                <div class="logo">
+                    <div onclick="window.location.href='/'" class="logo-text">BRAGOON</div>
+                </div>
+            </div>
         </div>
     </header>
 
-    <main class="product-detail-container" style="padding-top: 45px;">
-        <div class="product-main-info">
-            <div class="zoom-container">
-                <img src="" alt="Imagem do Produto" id="product-image">
-                <div class="zoom-lens" id="zoom-lens"></div>
-                <div class="zoom-result" id="zoom-result"></div>
-            </div>
-            <div class="product-info">
-                <h1 id="product-name"></h1>
-            </div>
-            <div class="product-price">
-                <p>Menor preço:</p>
-                <h2 id="product-price"></h2>
-            </div>
-        </div>
-
-        <div class="store-listings" id="store-listings">
-            <!-- Lista de lojas será preenchida pelo JS -->
+    <main class="product-detail-container">
+        <div id="product-content">
+            <!-- Content will be loaded by JavaScript -->
+            <p>Carregando informações do produto...</p>
         </div>
     </main>
 
     <script>
-        // Cache de produtos
-        let produtosCache = null;
-
-        // Função para inicializar o zoom da imagem
-        function initImageZoom() {
-            const img = document.getElementById('product-image');
-            const lens = document.getElementById('zoom-lens');
-            const result = document.getElementById('zoom-result');
-
-            // Configurar a imagem ampliada
-            const zoomFactor = 2;
-            result.style.backgroundImage = `url(${img.src})`;
-
-            img.addEventListener('mouseenter', () => {
-                lens.style.display = 'block';
-                result.style.display = 'block';
-            });
-
-            img.addEventListener('mouseleave', () => {
-                lens.style.display = 'none';
-                result.style.display = 'none';
-            });
-
-            img.addEventListener('mousemove', (e) => {
-                const rect = img.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-
-                // Posicionar a lente
-                lens.style.left = `${x - 50}px`;
-                lens.style.top = `${y - 50}px`;
-
-                // Calcular fundo do zoom
-                const bgX = (x / img.width) * 100;
-                const bgY = (y / img.height) * 100;
-                
-                // Atualizar posição do zoom
-                result.style.backgroundPosition = `${bgX}% ${bgY}%`;
-                result.style.backgroundSize = `${img.width * zoomFactor}px ${img.height * zoomFactor}px`;
-            });
-        }
-
-        // Tentar carregar produtos do localStorage primeiro
-        function loadProdutos() {
-            return new Promise((resolve, reject) => {
-                // Verificar se os produtos estão no localStorage
-                const cachedData = localStorage.getItem('bragoon_products');
-                if (cachedData) {
-                    try {
-                        produtosCache = JSON.parse(cachedData);
-                        resolve(produtosCache);
-                        return;
-                    } catch (e) {
-                        console.warn('Erro ao carregar cache:', e);
-                    }
-                }
-                
-                // Se não estiver no cache, carrega do CSV
-                fetch('/produtos.csv')
-                    .then(response => response.text())
-                    .then(csvData => {
-                        produtosCache = Papa.parse(csvData, { header: true }).data;
-                        
-                        // Salvar no localStorage para acesso futuro
-                        try {
-                            localStorage.setItem('bragoon_products', JSON.stringify(produtosCache));
-                        } catch (e) {
-                            console.warn('Não foi possível salvar produtos no localStorage:', e);
-                        }
-                        
-                        resolve(produtosCache);
-                    })
-                    .catch(error => {
-                        console.error('Erro ao carregar CSV:', error);
-                        reject(error);
-                    });
-            });
-        }
-
-        // Carrega produtos e processa
         document.addEventListener('DOMContentLoaded', function() {
             const urlParams = new URLSearchParams(window.location.search);
-            const productId = urlParams.get('id');  // Obtém o ID do produto da URL
-
+            const productId = urlParams.get('id');
+            
             if (!productId) {
-                alert('ID do produto não especificado!');
                 window.location.href = '/';
                 return;
             }
-
-            loadProdutos().then(produtos => {
-                // Busca exata pelo ID
-                const produto = produtos.find(p => p.product_ID === productId);
-
-                if (produto) {
-                    // Preencher informações principais
-                    document.getElementById('product-name').textContent = produto.name;
-                    document.getElementById('product-price').textContent = produto.price;
-                    document.title = produto.name + " - BRAGOON"; // Atualiza o título da aba
-
-                    // Atribuir a imagem do produto
-                    const imgElement = document.getElementById('product-image');
-                    imgElement.src = produto.image_url;
-                    imgElement.alt = produto.name;
-                    imgElement.onload = initImageZoom; // Inicializar o zoom após carregar a imagem
-
-                    // Preencher lojas
-                    const storeListings = document.getElementById('store-listings');
-                    storeListings.innerHTML = `
-                        <div class="store-item">
-                            <div class="store-info">
-                                <span class="store-name">${produto.store}</span>
-                                <span class="store-price">${produto.price}</span>
-                            </div>
-                            <a href="${produto.affiliate_link}" target="_blank" class="store-link">
-                                Ir até loja
-                            </a>
-                        </div>
-                    `;
-                } else {
-                    alert('Produto não encontrado!');
-                    window.location.href = '/';  // Redireciona se não encontrar
-                }
-            }).catch(error => {
-                console.error('Erro no processamento:', error);
-                alert('Erro ao carregar informações do produto');
-            });
+            
+            // Try to find product in pre-rendered data
+            const productData = window.productsData ? window.productsData.find(p => p.product_ID === productId) : null;
+            
+            if (productData) {
+                renderProduct(productData);
+            } else {
+                // Fallback to fetching from CSV if not found in pre-rendered data
+                fetchProductDetails(productId);
+            }
         });
+        
+        function renderProduct(product) {
+            const container = document.getElementById('product-content');
+            
+            container.innerHTML = `
+                <div class="product-main-info">
+                    <div class="zoom-container">
+                        <img src="${product.image_url}" alt="${product.name}" id="product-image">
+                    </div>
+                    <div class="product-info">
+                        <h1>${product.name}</h1>
+                        <div class="rating">
+                            ${renderRating(product.rating, product.review_count)}
+                        </div>
+                    </div>
+                    <div class="product-price">
+                        <p>Menor preço:</p>
+                        <h2>${product.price}</h2>
+                    </div>
+                </div>
+                
+                <div class="store-listings">
+                    <div class="store-item">
+                        <div class="store-info">
+                            <span class="store-name">${product.store}</span>
+                            <span class="store-price">${product.price}</span>
+                        </div>
+                        <a href="${product.affiliate_link}" target="_blank" class="store-link">
+                            Comprar
+                        </a>
+                    </div>
+                </div>
+            `;
+            
+            // Update page title
+            document.title = `${product.name} - BRAGOON`;
+            
+            // Initialize image zoom
+            initImageZoom();
+        }
+        
+        function renderRating(ratingStr, reviewCount) {
+            const rating = parseFloat(ratingStr.split('/')[0]);
+            const fullStars = Math.floor(rating);
+            const hasHalfStar = (rating - fullStars) >= 0.5;
+            const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+            
+            let starsHTML = '';
+            
+            for (let i = 0; i < fullStars; i++) {
+                starsHTML += '<i class="fas fa-star"></i>';
+            }
+            
+            if (hasHalfStar) {
+                starsHTML += '<i class="fas fa-star-half-alt"></i>';
+            }
+            
+            for (let i = 0; i < emptyStars; i++) {
+                starsHTML += '<i class="far fa-star"></i>';
+            }
+            
+            return `${starsHTML} <span>(${reviewCount})</span>`;
+        }
+        
+        function initImageZoom() {
+            const img = document.getElementById('product-image');
+            if (!img) return;
+            
+            img.addEventListener('click', function() {
+                window.open(this.src, '_blank');
+            });
+        }
+        
+        function fetchProductDetails(productId) {
+            fetch('/products.json')
+                .then(response => response.json())
+                .then(products => {
+                    const product = products.find(p => p.product_ID === productId);
+                    if (product) {
+                        renderProduct(product);
+                    } else {
+                        window.location.href = '/';
+                    }
+                })
+                .catch(() => {
+                    window.location.href = '/';
+                });
+        }
     </script>
 </body>
 </html>
