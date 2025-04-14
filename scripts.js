@@ -1,12 +1,169 @@
 document.addEventListener('DOMContentLoaded', function() {
     // =============================================
-    // Configuração Inicial
+    // Configuração Inicial e Carregamento de Dados
     // =============================================
     const header = document.querySelector('header');
     const main = document.querySelector('main');
     if (header && main) {
         const headerHeight = header.offsetHeight;
         main.style.paddingTop = `${headerHeight}px`;
+    }
+    
+    // Variável global para armazenar os produtos carregados do CSV
+    let productsData = [];
+    
+    // Função para carregar os produtos do CSV
+    function loadProductsFromCSV() {
+        showLoader();
+        
+        fetch('/products.csv')
+            .then(response => response.text())
+            .then(data => {
+                // Parsing do CSV
+                const rows = data.split('\n');
+                const headers = rows[0].split(',');
+                
+                // Remover possível linha vazia no final
+                const contentRows = rows.slice(1).filter(row => row.trim() !== '');
+                
+                // Converter cada linha em um objeto de produto
+                productsData = contentRows.map(row => {
+                    const values = parseCSVRow(row);
+                    const product = {};
+                    
+                    headers.forEach((header, index) => {
+                        product[header.trim()] = values[index]?.trim() || '';
+                    });
+                    
+                    // Adicionar propriedades formatadas para o filtro
+                    product.price_numeric = parseFloat(product.price?.replace('R$ ', '')
+                        .replace('.', '').replace(',', '.')) || 0;
+                    product.rating_numeric = parseFloat(product.rating?.replace('/5', '')) || 0;
+                    
+                    return product;
+                });
+                
+                // Renderizar produtos na página
+                renderProducts(productsData);
+                updatePagination();
+                hideLoader();
+                
+                // Salvar no localStorage para acesso mais rápido futuro (opcional)
+                try {
+                    localStorage.setItem('bragoon_products', JSON.stringify(productsData));
+                    localStorage.setItem('bragoon_products_timestamp', Date.now());
+                } catch (e) {
+                    console.warn('Não foi possível salvar produtos no localStorage:', e);
+                }
+            })
+            .catch(error => {
+                console.error('Erro ao carregar produtos:', error);
+                // Tentar usar dados em cache se disponíveis
+                try {
+                    const cachedData = localStorage.getItem('bragoon_products');
+                    if (cachedData) {
+                        productsData = JSON.parse(cachedData);
+                        renderProducts(productsData);
+                        updatePagination();
+                    }
+                } catch (e) {
+                    console.error('Não foi possível recuperar cache:', e);
+                }
+                hideLoader();
+            });
+    }
+    
+    // Função auxiliar para analisar corretamente linhas CSV (lida com vírgulas dentro de aspas)
+    function parseCSVRow(row) {
+        const result = [];
+        let startValuePos = 0;
+        let inQuotes = false;
+        
+        for (let i = 0; i < row.length; i++) {
+            if (row[i] === '"') {
+                inQuotes = !inQuotes;
+            } else if (row[i] === ',' && !inQuotes) {
+                result.push(row.substring(startValuePos, i).replace(/^"|"$/g, ''));
+                startValuePos = i + 1;
+            }
+        }
+        
+        // Adicionar o último valor
+        result.push(row.substring(startValuePos).replace(/^"|"$/g, ''));
+        return result;
+    }
+    
+    // Função para renderizar produtos na página
+    function renderProducts(products) {
+        const container = document.getElementById('parts-container');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        products.forEach(product => {
+            const card = document.createElement('div');
+            card.className = 'part-card';
+            card.setAttribute('data-store', product.store || '');
+            card.setAttribute('data-menu', product.menu || '');
+            card.setAttribute('data-type', product.type || '');
+            card.setAttribute('data-filter', product.filter || '');
+            card.setAttribute('data-price', product.price_numeric || 0);
+            card.setAttribute('data-rating', product.rating_numeric || 0);
+            card.setAttribute('data-product-id', product.product_ID || '');
+            
+            // Criando rating stars
+            let ratingHTML = '';
+            if (product.rating) {
+                const ratingValue = parseFloat(product.rating.split('/')[0]);
+                const fullStars = Math.floor(ratingValue);
+                const hasHalfStar = (ratingValue - fullStars) >= 0.5;
+                const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+                
+                ratingHTML = Array(fullStars).fill('<i class="fas fa-star"></i>').join('') +
+                    (hasHalfStar ? '<i class="fas fa-star-half-alt"></i>' : '') +
+                    Array(emptyStars).fill('<i class="far fa-star"></i>').join('') +
+                    `<span>(${product.review_count || 0})</span>`;
+            }
+            
+            card.innerHTML = `
+                <div class="part-header">
+                    <h3>${product.name || 'Sem nome'}</h3>
+                    <span class="store-badge ${(product.store || '').toLowerCase()}">${product.store || ''}</span>
+                </div>
+                <div class="part-details">
+                    <a href="/product_details.html?id=${product.product_ID || ''}" class="product-link">
+                        <img src="${product.image_url || '/placeholder.jpg'}" 
+                            alt="${product.name || 'Produto'}" 
+                            class="product-image" 
+                            loading="lazy"             
+                            width="200" 
+                            height="200">
+                    </a>
+                    <div class="price-rating-container">
+                        <p class="price">${product.price || ''}</p>
+                        <div class="rating">
+                            ${ratingHTML}
+                        </div>
+                    </div>
+                    <a href="${product.affiliate_link || '#'}" target="_blank" class="compare-btn">Comprar</a>
+                </div>
+            `;
+            
+            container.appendChild(card);
+        });
+        
+        // Adiciona listeners para clicar nos produtos
+        setupProductLinks();
+    }
+    
+    // Configurar cliques nos links de produtos
+    function setupProductLinks() {
+        document.querySelectorAll('.product-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                // Permite a navegação normal do link (vai para product_details.html)
+                // O ID do produto já foi colocado na URL como parâmetro
+            });
+        });
     }
 
     // =============================================
@@ -72,27 +229,31 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const selectedStores = Array.from(document.querySelectorAll('input[name="store"]:checked')).map(el => el.value);
         const searchQuery = document.getElementById('search-input').value.toLowerCase();
-        const sortOrder = document.getElementById('sort-select').value;
         
-        // Filtra os produtos
-        document.querySelectorAll('.part-card').forEach(card => {
-            const cardMenu = card.getAttribute('data-menu');
-            const cardType = card.getAttribute('data-type');
-            const cardStore = card.getAttribute('data-store');
-            const cardName = card.querySelector('h3').textContent.toLowerCase();
-            const cardPrice = parseFloat(card.getAttribute('data-price'));
-            const cardRating = parseFloat(card.getAttribute('data-rating'));
+        // Resetar para a primeira página
+        currentPage = 1;
+        
+        // Filtrar os dados de produtos
+        const filteredProducts = productsData.filter(product => {
+            const menuMatch = !selectedMenu || product.menu === selectedMenu;
+            const typeMatch = !selectedType || product.type === selectedType;
+            const storeMatch = selectedStores.length === 0 || selectedStores.includes(product.store);
+            const nameMatch = !searchQuery || product.name.toLowerCase().includes(searchQuery);
             
-            const menuMatch = !selectedMenu || cardMenu === selectedMenu;
-            const typeMatch = !selectedType || cardType === selectedType;
-            const storeMatch = selectedStores.length === 0 || selectedStores.includes(cardStore);
-            const nameMatch = !searchQuery || cardName.includes(searchQuery);
-            
-            card.style.display = (menuMatch && typeMatch && storeMatch && nameMatch) ? 'block' : 'none';
+            return menuMatch && typeMatch && storeMatch && nameMatch;
         });
         
-        // Aplica a ordenação
-        sortProducts();
+        // Aplicar ordenação
+        const sortOrder = document.getElementById('sort-select').value;
+        filteredProducts.sort((a, b) => {
+            if (sortOrder === 'price_asc') return a.price_numeric - b.price_numeric;
+            if (sortOrder === 'price_desc') return b.price_numeric - a.price_numeric;
+            if (sortOrder === 'rating_desc') return b.rating_numeric - a.rating_numeric;
+            return 0;
+        });
+        
+        // Renderizar os produtos filtrados
+        renderProducts(filteredProducts);
         updatePagination();
         hideLoader();
     }
@@ -102,6 +263,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // =============================================
     function sortProducts() {
         const sortOrder = document.getElementById('sort-select').value;
+        
+        // Aplicar ordenação diretamente aos elementos já visíveis
         const container = document.getElementById('parts-container');
         const cards = Array.from(container.querySelectorAll('.part-card[style="display: block"]'));
         
@@ -129,12 +292,18 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function updatePagination() {
         const visibleCards = document.querySelectorAll('.part-card[style="display: block"]');
-        const totalPages = Math.ceil(visibleCards.length / itemsPerPage);
+        const totalItems = visibleCards.length;
+        const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
         
         document.getElementById('total-pages').textContent = totalPages;
-        document.getElementById('current-page').textContent = currentPage;
-        document.getElementById('prev-page').disabled = currentPage === 1;
+        document.getElementById('current-page').textContent = currentPage > totalPages ? 1 : currentPage;
+        document.getElementById('prev-page').disabled = currentPage <= 1;
         document.getElementById('next-page').disabled = currentPage >= totalPages;
+        
+        // Ajustar a página atual se necessário
+        if (currentPage > totalPages) {
+            currentPage = 1;
+        }
         
         // Mostra apenas os itens da página atual
         visibleCards.forEach((card, index) => {
@@ -174,6 +343,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // =============================================
     function generateDynamicFilters(selectedType) {
         const dynamicFiltersContainer = document.getElementById('dynamic-filters');
+        if (!dynamicFiltersContainer) return;
+        
         dynamicFiltersContainer.innerHTML = '';
 
         switch (selectedType) {
@@ -331,14 +502,13 @@ document.addEventListener('DOMContentLoaded', function() {
         applyFilters();
     });
 
-    document.getElementById('sort-select').addEventListener('change', () => {
+    document.getElementById('sort-select')?.addEventListener('change', () => {
         currentPage = 1;
-        sortProducts();
-        updatePagination();
+        applyFilters(); // Melhor usar applyFilters que já inclui ordenação
     });
 
-    document.getElementById('prev-page').addEventListener('click', goToPrevPage);
-    document.getElementById('next-page').addEventListener('click', goToNextPage);
+    document.getElementById('prev-page')?.addEventListener('click', goToPrevPage);
+    document.getElementById('next-page')?.addEventListener('click', goToNextPage);
 
     document.querySelectorAll('input[name="store"]').forEach(checkbox => {
         checkbox.addEventListener('change', () => {
@@ -348,32 +518,42 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // =============================================
-    // Funções Globais
-    // =============================================
-    window.toggleMoreGPU = function(brand) {
-        const hiddenContainer = document.querySelector(`#hidden-gpus-${brand}`);
-        const button = hiddenContainer.nextElementSibling;
-    
-        if (hiddenContainer.style.display === 'none') {
-            hiddenContainer.style.display = 'block';
-            button.innerHTML = 'Mostrar menos ↓';
-        } else {
-            hiddenContainer.style.display = 'none';
-            button.innerHTML = 'Mostrar mais ↑';
-        }
-    }
-
-    // =============================================
     // Inicialização
     // =============================================
     setupMenuDropdowns();
-    updatePagination();
+    
+    // Tentar usar dados em cache primeiro para carregamento instantâneo
+    try {
+        const cachedData = localStorage.getItem('bragoon_products');
+        const timestamp = localStorage.getItem('bragoon_products_timestamp');
+        const now = Date.now();
+        const oneHour = 60 * 60 * 1000; // 1 hora em milissegundos
+        
+        // Usar cache apenas se existir e for recente (menos de 1 hora)
+        if (cachedData && timestamp && (now - parseInt(timestamp) < oneHour)) {
+            productsData = JSON.parse(cachedData);
+            renderProducts(productsData);
+            updatePagination();
+            
+            // Carregar dados frescos em segundo plano
+            setTimeout(() => {
+                loadProductsFromCSV();
+            }, 1000);
+        } else {
+            // Se não houver cache válido, carregar do CSV
+            loadProductsFromCSV();
+        }
+    } catch (e) {
+        console.error('Erro ao tentar usar cache:', e);
+        loadProductsFromCSV();
+    }
 });
 
 // =============================================
 // Sistema de Alertas (Escopo Global)
 // =============================================
 let priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
+
 function renderRating(ratingValue, reviewCount) {
     const fullStars = Math.floor(ratingValue);
     const hasHalfStar = (ratingValue - fullStars) >= 0.5;
@@ -403,6 +583,7 @@ function renderRating(ratingValue, reviewCount) {
         </div>
     `;
 }
+
 function createAlert(product, currentPrice) {
     const targetPrice = parseFloat(prompt(`Defina o preço alvo para ${product} (atual: R$ ${currentPrice.toFixed(2)}):`));
 
@@ -429,31 +610,17 @@ function removeAlert(alertId) {
 }
 
 // =============================================
-// Modal de Produto
+// Funções Globais
 // =============================================
+window.toggleMoreGPU = function(brand) {
+    const hiddenContainer = document.querySelector(`#hidden-gpus-${brand}`);
+    const button = hiddenContainer.nextElementSibling;
 
-function showProductModal(productData) {
-    const productName = productData.element.querySelector('h3').textContent;
-    const productImage = productData.element.querySelector('img').src;
-    const productPrice = productData.element.querySelector('.price').textContent;
-
-    // Preenche o modal
-    document.getElementById('modal-product-name').textContent = productName;
-    document.getElementById('modal-product-image').src = productImage;
-    document.getElementById('modal-product-price').textContent = `Preço: ${productPrice}`;
-
-    // Mostra o modal
-    document.getElementById('product-modal').style.display = 'flex';
-}
-
-function closeProductModal() {
-    document.getElementById('product-modal').style.display = 'none';
-}
-
-// Evento para fechar o modal ao clicar fora
-window.onclick = function(event) {
-    const modal = document.getElementById('product-modal');
-    if (event.target === modal) {
-        closeProductModal();
+    if (hiddenContainer.style.display === 'none') {
+        hiddenContainer.style.display = 'block';
+        button.innerHTML = 'Mostrar menos ↓';
+    } else {
+        hiddenContainer.style.display = 'none';
+        button.innerHTML = 'Mostrar mais ↑';
     }
-};
+}

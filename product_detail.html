@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title></title>>
+    <title>Detalhes do Produto - BRAGOON</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
     <style>
@@ -41,9 +41,8 @@
 <body>
     <header>
         <div class="logo">
-            <div onclick="window.location.href='/'" class="logo-text"  style="padding-bottom: 20px;">BRAGOON</div>
+            <div onclick="window.location.href='/'" class="logo-text" style="padding-bottom: 20px;">BRAGOON</div>
         </div>
-
     </header>
 
     <main class="product-detail-container" style="padding-top: 45px;">
@@ -54,21 +53,25 @@
                 <div class="zoom-result" id="zoom-result"></div>
             </div>
             <div class="product-info">
-                <h1></h1>
+                <h1 id="product-name"></h1>
             </div>
             <div class="product-price">
                 <p>Menor preço:</p>
-                <h2></h2>
+                <h2 id="product-price"></h2>
             </div>
         </div>
 
-        <div class="store-listings">
+        <div class="store-listings" id="store-listings">
             <!-- Lista de lojas será preenchida pelo JS -->
         </div>
     </main>
 
     <script>
-          function initImageZoom() {
+        // Cache de produtos
+        let produtosCache = null;
+
+        // Função para inicializar o zoom da imagem
+        function initImageZoom() {
             const img = document.getElementById('product-image');
             const lens = document.getElementById('zoom-lens');
             const result = document.getElementById('zoom-result');
@@ -105,62 +108,92 @@
                 result.style.backgroundSize = `${img.width * zoomFactor}px ${img.height * zoomFactor}px`;
             });
         }
-        // Cache de produtos
-        let produtosCache = null;
 
-        async function loadProdutos() {
-            if (produtosCache) return produtosCache;
-            
-            try {
-                const response = await fetch('produtos.csv');
-                const csvData = await response.text();
-                produtosCache = Papa.parse(csvData, { header: true }).data;
-                return produtosCache;
-            } catch (error) {
-                console.error('Erro ao carregar CSV:', error);
-                return [];
-            }
+        // Tentar carregar produtos do localStorage primeiro
+        function loadProdutos() {
+            return new Promise((resolve, reject) => {
+                // Verificar se os produtos estão no localStorage
+                const cachedData = localStorage.getItem('bragoon_products');
+                if (cachedData) {
+                    try {
+                        produtosCache = JSON.parse(cachedData);
+                        resolve(produtosCache);
+                        return;
+                    } catch (e) {
+                        console.warn('Erro ao carregar cache:', e);
+                    }
+                }
+                
+                // Se não estiver no cache, carrega do CSV
+                fetch('/produtos.csv')
+                    .then(response => response.text())
+                    .then(csvData => {
+                        produtosCache = Papa.parse(csvData, { header: true }).data;
+                        
+                        // Salvar no localStorage para acesso futuro
+                        try {
+                            localStorage.setItem('bragoon_products', JSON.stringify(produtosCache));
+                        } catch (e) {
+                            console.warn('Não foi possível salvar produtos no localStorage:', e);
+                        }
+                        
+                        resolve(produtosCache);
+                    })
+                    .catch(error => {
+                        console.error('Erro ao carregar CSV:', error);
+                        reject(error);
+                    });
+            });
         }
 
         // Carrega produtos e processa
-        loadProdutos().then(produtos => {
+        document.addEventListener('DOMContentLoaded', function() {
             const urlParams = new URLSearchParams(window.location.search);
-            const productId = parseInt(urlParams.get('productId'));  // Pega o ID numérico
+            const productId = urlParams.get('id');  // Obtém o ID do produto da URL
 
-            // Busca exata pelo ID
-            const produto = produtos.find(p => parseInt(p.product_ID) === productId);
-
-            if (produto) {
-                // Preencher informações principais
-                document.querySelector('h1').textContent = produto.name;
-                document.title = produto.name + " - BRAGOON"; // Atualiza o título da aba
-                document.querySelector('.product-price h2').textContent = produto.price;
-
-                // Atribuir a imagem do produto
-                const imgElement = document.getElementById('product-image');
-                imgElement.src = produto.image_url; // Supondo que o campo no CSV seja 'image_url'
-                imgElement.onload = initImageZoom; // Inicializar o zoom após carregar a imagem
-
-                // Preencher lojas
-                const storeListings = document.querySelector('.store-listings');
-                storeListings.innerHTML += `
-                    <div class="store-item">
-                        <div class="store-info">
-                            <span class="store-name">${produto.store}</span>
-                            <span class="store-price">${produto.price}</span>
-                        </div>
-                        <a href="${produto.affiliate_link}" target="_blank" class="store-link">
-                            Ir até loja
-                        </a>
-                    </div>
-                `;
-            } else {
-                alert('Produto não encontrado!');
-                window.location.href = '/';  // Redireciona se não encontrar
+            if (!productId) {
+                alert('ID do produto não especificado!');
+                window.location.href = '/';
+                return;
             }
-        }).catch(error => {
-            console.error('Erro no processamento:', error);
-            alert('Erro ao carregar informações do produto');
+
+            loadProdutos().then(produtos => {
+                // Busca exata pelo ID
+                const produto = produtos.find(p => p.product_ID === productId);
+
+                if (produto) {
+                    // Preencher informações principais
+                    document.getElementById('product-name').textContent = produto.name;
+                    document.getElementById('product-price').textContent = produto.price;
+                    document.title = produto.name + " - BRAGOON"; // Atualiza o título da aba
+
+                    // Atribuir a imagem do produto
+                    const imgElement = document.getElementById('product-image');
+                    imgElement.src = produto.image_url;
+                    imgElement.alt = produto.name;
+                    imgElement.onload = initImageZoom; // Inicializar o zoom após carregar a imagem
+
+                    // Preencher lojas
+                    const storeListings = document.getElementById('store-listings');
+                    storeListings.innerHTML = `
+                        <div class="store-item">
+                            <div class="store-info">
+                                <span class="store-name">${produto.store}</span>
+                                <span class="store-price">${produto.price}</span>
+                            </div>
+                            <a href="${produto.affiliate_link}" target="_blank" class="store-link">
+                                Ir até loja
+                            </a>
+                        </div>
+                    `;
+                } else {
+                    alert('Produto não encontrado!');
+                    window.location.href = '/';  // Redireciona se não encontrar
+                }
+            }).catch(error => {
+                console.error('Erro no processamento:', error);
+                alert('Erro ao carregar informações do produto');
+            });
         });
     </script>
 </body>
