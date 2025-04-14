@@ -39,64 +39,6 @@ document.addEventListener('DOMContentLoaded', function() {
         "Arc A310", "Arc A380", "Arc A580", "Arc A750", "Arc A770",
         "Arc B570", "Arc B580", "Arc B580", "Arc B750", "Arc B770",
     ];
-
-    // =============================================
-    // Dropdowns de Menu e Tipo (Nova Implementação)
-    // =============================================
-    function setupMenuDropdowns() {
-        document.querySelectorAll('.type-dropdown a').forEach(link => {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                const menu = this.getAttribute('data-menu');
-                const type = this.getAttribute('data-type');
-                
-                // Remove a seleção ativa de todos os itens
-                document.querySelectorAll('.type-dropdown a').forEach(item => {
-                    item.classList.remove('active');
-                });
-                
-                // Adiciona a seleção ativa ao item clicado
-                this.classList.add('active');
-                
-                // Aplica os filtros
-                applyFilters(menu, type);
-            });
-        });
-    }
-
-    // =============================================
-    // Sistema de Filtros
-    // =============================================
-    function applyFilters(selectedMenu = '', selectedType = '') {
-        showLoader();
-        
-        const selectedStores = Array.from(document.querySelectorAll('input[name="store"]:checked')).map(el => el.value);
-        const searchQuery = document.getElementById('search-input').value.toLowerCase();
-        const sortOrder = document.getElementById('sort-select').value;
-        
-        // Filtra os produtos
-        document.querySelectorAll('.part-card').forEach(card => {
-            const cardMenu = card.getAttribute('data-menu');
-            const cardType = card.getAttribute('data-type');
-            const cardStore = card.getAttribute('data-store');
-            const cardName = card.querySelector('h3').textContent.toLowerCase();
-            const cardPrice = parseFloat(card.getAttribute('data-price'));
-            const cardRating = parseFloat(card.getAttribute('data-rating'));
-            
-            const menuMatch = !selectedMenu || cardMenu === selectedMenu;
-            const typeMatch = !selectedType || cardType === selectedType;
-            const storeMatch = selectedStores.length === 0 || selectedStores.includes(cardStore);
-            const nameMatch = !searchQuery || cardName.includes(searchQuery);
-            
-            card.style.display = (menuMatch && typeMatch && storeMatch && nameMatch) ? 'block' : 'none';
-        });
-        
-        // Aplica a ordenação
-        sortProducts();
-        updatePagination();
-        hideLoader();
-    }
-
     // =============================================
     // Ordenação de Produtos
     // =============================================
@@ -117,7 +59,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return 0;
         });
         
-        // Reorganiza os cards no container
         cards.forEach(card => container.appendChild(card));
     }
 
@@ -129,14 +70,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function updatePagination() {
         const visibleCards = document.querySelectorAll('.part-card[style="display: block"]');
-        const totalPages = Math.ceil(visibleCards.length / itemsPerPage);
+        const totalPages = Math.ceil(visibleCards.length / itemsPerPage) || 1;
         
         document.getElementById('total-pages').textContent = totalPages;
         document.getElementById('current-page').textContent = currentPage;
         document.getElementById('prev-page').disabled = currentPage === 1;
         document.getElementById('next-page').disabled = currentPage >= totalPages;
         
-        // Mostra apenas os itens da página atual
         visibleCards.forEach((card, index) => {
             const page = Math.floor(index / itemsPerPage) + 1;
             card.style.display = page === currentPage ? 'block' : 'none';
@@ -159,18 +99,181 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // =============================================
-    // Loader (Indicador de Carregamento)
+    // Loader
     // =============================================
     function showLoader() {
-        document.getElementById('loading').style.display = 'flex';
+        const loader = document.getElementById('loading');
+        if (loader) loader.style.display = 'flex';
     }
 
     function hideLoader() {
-        document.getElementById('loading').style.display = 'none';
+        const loader = document.getElementById('loading');
+        if (loader) loader.style.display = 'none';
+    }
+
+    // =============================================
+    // Dropdowns de Menu
+    // =============================================
+    function setupMenuDropdowns() {
+        document.querySelectorAll('.type-dropdown a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const menu = this.getAttribute('data-menu');
+                const type = this.getAttribute('data-type');
+                
+                document.querySelectorAll('.type-dropdown a').forEach(item => {
+                    item.classList.remove('active');
+                });
+                
+                this.classList.add('active');
+                applyFilters(menu, type);
+                updateDynamicFilters(type);
+            });
+        });
     }
 
     // =============================================
     // Filtros Dinâmicos
+    // =============================================
+    // Modifique a função updateDynamicFilters no scripts.js
+function updateDynamicFilters(selectedType) {
+    const filterContainer = document.getElementById('filter-filters');
+    const filterGroup = document.getElementById('filter-filters-container');
+    
+    if (!selectedType) {
+        filterGroup.style.display = 'none';
+        return;
+    }
+    
+    // Agrupar filters e subfilters
+    const filterMap = new Map();
+    
+    document.querySelectorAll(`.part-card[data-type="${selectedType}"]`).forEach(card => {
+        const filter = card.getAttribute('data-filter');
+        const subfilter = card.getAttribute('data-subfilter');
+        
+        if (filter) {
+            if (!filterMap.has(filter)) {
+                filterMap.set(filter, new Set());
+            }
+            if (subfilter) {
+                filterMap.get(filter).add(subfilter);
+            }
+        }
+    });
+    
+    if (filterMap.size > 0) {
+        filterContainer.innerHTML = '';
+        
+        filterMap.forEach((subfilters, filter) => {
+            if (subfilters.size > 0) {
+                // Filtro com subfiltros (dropdown)
+                filterContainer.innerHTML += `
+                    <div class="filter-group">
+                        <button class="filter-dropdown-btn">${filter}</button>
+                        <div class="filter-dropdown-content" id="dropdown-${filter.replace(/\s+/g, '-')}">
+                            ${Array.from(subfilters).map(sub => `
+                                <label class="filter-subgroup">
+                                    <input type="checkbox" name="subfilter" value="${sub}" data-parent="${filter}">
+                                    ${sub}
+                                </label>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } else {
+                // Filtro sem subfiltros (checkbox normal)
+                filterContainer.innerHTML += `
+                    <label>
+                        <input type="checkbox" name="filter" value="${filter}">
+                        ${filter}
+                    </label><br>
+                `;
+            }
+        });
+        
+        filterGroup.style.display = 'block';
+        setupFilterEvents();
+    } else {
+        filterGroup.style.display = 'none';
+    }
+}
+
+// Adicione esta função para configurar eventos dos dropdowns
+function setupFilterDropdowns() {
+    document.querySelectorAll('.filter-dropdown-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            this.classList.toggle('active');
+            const dropdownId = `dropdown-${this.textContent.replace(/\s+/g, '-')}`;
+            const dropdown = document.getElementById(dropdownId);
+            if (dropdown) {
+                dropdown.classList.toggle('show');
+            }
+        });
+    });
+}
+
+// Atualize a função applyFilters para lidar com subfiltros
+function applyFilters(selectedMenu = '', selectedType = '') {
+    showLoader();
+    
+    const selectedStores = Array.from(document.querySelectorAll('input[name="store"]:checked')).map(el => el.value);
+    const selectedFilters = Array.from(document.querySelectorAll('input[name="filter"]:checked')).map(el => el.value);
+    const selectedSubfilters = Array.from(document.querySelectorAll('input[name="subfilter"]:checked')).map(el => ({
+        value: el.value,
+        parent: el.getAttribute('data-parent')
+    }));
+    const searchQuery = document.getElementById('search-input').value.toLowerCase();
+    
+    document.querySelectorAll('.part-card').forEach(card => {
+        const cardMenu = card.getAttribute('data-menu');
+        const cardType = card.getAttribute('data-type');
+        const cardStore = card.getAttribute('data-store');
+        const cardFilter = card.getAttribute('data-filter');
+        const cardSubfilter = card.getAttribute('data-subfilter');
+        const cardName = card.querySelector('h3').textContent.toLowerCase();
+        
+        const menuMatch = !selectedMenu || cardMenu === selectedMenu;
+        const typeMatch = !selectedType || cardType === selectedType;
+        const storeMatch = selectedStores.length === 0 || selectedStores.includes(cardStore);
+        const nameMatch = !searchQuery || cardName.includes(searchQuery);
+        
+        // Verificar filtros e subfiltros
+        let filterMatch = selectedFilters.length === 0 && selectedSubfilters.length === 0;
+        
+        // Verificar filtros principais
+        if (!filterMatch && selectedFilters.length > 0) {
+            filterMatch = selectedFilters.includes(cardFilter);
+        }
+        
+        // Verificar subfiltros
+        if (!filterMatch && selectedSubfilters.length > 0) {
+            filterMatch = selectedSubfilters.some(
+                sub => sub.value === cardSubfilter && sub.parent === cardFilter
+            );
+        }
+        
+        card.style.display = (menuMatch && typeMatch && storeMatch && filterMatch && nameMatch) ? 'block' : 'none';
+    });
+    
+    sortProducts();
+    updatePagination();
+    hideLoader();
+}
+
+// Atualize a função setupFilterEvents
+function setupFilterEvents() {
+    document.querySelectorAll('input[name="filter"], input[name="subfilter"]').forEach(checkbox => {
+        checkbox.addEventListener('change', () => {
+            currentPage = 1;
+            applyFilters();
+        });
+    });
+    setupFilterDropdowns();
+}
+
+    // =============================================
+    // Filtros Dinâmicos para GPUs (específico)
     // =============================================
     function generateDynamicFilters(selectedType) {
         const dynamicFiltersContainer = document.getElementById('dynamic-filters');
@@ -193,101 +296,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                 `;
                 break;
-
-            case 'cpu':
-                dynamicFiltersContainer.innerHTML = `
-                    <div class="filter-group">
-                        <h3>Modelo de CPU</h3>
-                        <label><input type="checkbox" name="cpu" value="i3"> Intel i3<br></label>
-                        <label><input type="checkbox" name="cpu" value="i5"> Intel i5<br></label>
-                        <label><input type="checkbox" name="cpu" value="i7"> Intel i7<br></label>
-                        <label><input type="checkbox" name="cpu" value="i9"> Intel i9<br></label>
-                        <label><input type="checkbox" name="cpu" value="ryzen 3"> Ryzen 3<br></label>
-                        <label><input type="checkbox" name="cpu" value="ryzen 5"> Ryzen 5<br></label>
-                        <label><input type="checkbox" name="cpu" value="ryzen 7"> Ryzen 7<br></label>
-                        <label><input type="checkbox" name="cpu" value="ryzen 9"> Ryzen 9<br></label>
-                    </div>
-                `;
-                break;
-
-            case 'ram':
-                dynamicFiltersContainer.innerHTML = `
-                    <div class="filter-group">
-                        <h3>Tipo de RAM</h3>
-                        <label><input type="checkbox" name="ram-type" value="ddr3"> DDR3<br></label>
-                        <label><input type="checkbox" name="ram-type" value="ddr4"> DDR4<br></label>
-                        <label><input type="checkbox" name="ram-type" value="ddr5"> DDR5<br></label>
-                    </div>
-                    <div class="filter-group">
-                        <h3>Quantidade de Memória</h3>
-                        <label><input type="checkbox" name="ram-size" value="8"> 8 GB<br></label>
-                        <label><input type="checkbox" name="ram-size" value="16"> 16 GB<br></label>
-                        <label><input type="checkbox" name="ram-size" value="24"> 24 GB<br></label>
-                        <label><input type="checkbox" name="ram-size" value="32"> 32 GB<br></label>
-                    </div>
-                    <div class="filter-group">
-                        <h3>Número de Sticks</h3>
-                        <label><input type="checkbox" name="ram-sticks" value="1"> 1 Stick<br></label>
-                        <label><input type="checkbox" name="ram-sticks" value="2"> 2 Sticks<br></label>
-                        <label><input type="checkbox" name="ram-sticks" value="4"> 4 Sticks<br></label>
-                    </div>
-                `;
-                break;
-
-            case 'fonte':
-                dynamicFiltersContainer.innerHTML = `
-                    <div class="filter-group">
-                        <h3>Potência da Fonte</h3>
-                        <label><input type="checkbox" name="fonte-watts" value="200"> 200W <br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="300"> 300W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="400"> 400W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="550"> 500W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="600"> 600W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="700"> 700W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="800"> 800W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="900"> 900W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="1000"> 1000W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="1100"> 1100W<br></label>
-                        <label><input type="checkbox" name="fonte-watts" value="1200"> 1200W<br></label>
-                    </div>
-                `;
-                break;
-
-            case 'placa_mae':
-                dynamicFiltersContainer.innerHTML = `
-                    <div class="filter-group">
-                        <h3>Soquete</h3>
-                        <label><input type="checkbox" name="socket" value="AM3"> AM3<br></label>
-                        <label><input type="checkbox" name="socket" value="AM4"> AM4<br></label>
-                        <label><input type="checkbox" name="socket" value="AM5"> AM5<br></label>
-                        <label><input type="checkbox" name="socket" value="LGA1151"> LGA1151<br></label>
-                        <label><input type="checkbox" name="socket" value="LGA1200"> LGA1200<br></label>
-                        <label><input type="checkbox" name="socket" value="LGA1700"> LGA1700<br></label>
-                    </div>
-                    <div class="filter-group">
-                        <h3>Tipo de RAM</h3>
-                        <label><input type="checkbox" name="ram-type" value="DDR3"> DDR3<br></label>
-                        <label><input type="checkbox" name="ram-type" value="DDR4"> DDR4<br></label>
-                        <label><input type="checkbox" name="ram-type" value="DDR5"> DDR5<br></label>
-                    </div>
-                `;
-                break;
-
-            default:
-                dynamicFiltersContainer.innerHTML = '';
-                break;
+            // Outros casos podem ser adicionados aqui
         }
 
         setupCheckboxEvents();
-    }
-
-    function setupCheckboxEvents() {
-        document.querySelectorAll('#dynamic-filters input[type="checkbox"]').forEach(checkbox => {
-            checkbox.addEventListener('change', () => {
-                currentPage = 1;
-                applyFilters();
-            });
-        });
     }
 
     function generateGPUList(gpuList, brand) {
@@ -316,6 +328,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 ${showMoreButton}
             </div>
         `;
+    }
+
+    function setupCheckboxEvents() {
+        document.querySelectorAll('#dynamic-filters input[type="checkbox"]').forEach(checkbox => {
+            checkbox.addEventListener('change', () => {
+                currentPage = 1;
+                applyFilters();
+            });
+        });
     }
 
     // =============================================
@@ -348,22 +369,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // =============================================
-    // Funções Globais
-    // =============================================
-    window.toggleMoreGPU = function(brand) {
-        const hiddenContainer = document.querySelector(`#hidden-gpus-${brand}`);
-        const button = hiddenContainer.nextElementSibling;
-    
-        if (hiddenContainer.style.display === 'none') {
-            hiddenContainer.style.display = 'block';
-            button.innerHTML = 'Mostrar menos ↓';
-        } else {
-            hiddenContainer.style.display = 'none';
-            button.innerHTML = 'Mostrar mais ↑';
-        }
-    }
-
-    // =============================================
     // Inicialização
     // =============================================
     setupMenuDropdowns();
@@ -371,38 +376,26 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // =============================================
-// Sistema de Alertas (Escopo Global)
+// Funções Globais
+// =============================================
+window.toggleMoreGPU = function(brand) {
+    const hiddenContainer = document.querySelector(`#hidden-gpus-${brand}`);
+    const button = hiddenContainer.nextElementSibling;
+
+    if (hiddenContainer.style.display === 'none') {
+        hiddenContainer.style.display = 'block';
+        button.textContent = 'Mostrar menos ↓';
+    } else {
+        hiddenContainer.style.display = 'none';
+        button.textContent = 'Mostrar mais ↑';
+    }
+};
+
+// =============================================
+// Sistema de Alertas
 // =============================================
 let priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
-function renderRating(ratingValue, reviewCount) {
-    const fullStars = Math.floor(ratingValue);
-    const hasHalfStar = (ratingValue - fullStars) >= 0.5;
-    const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
-    
-    let starsHTML = '';
-    
-    // Estrelas cheias
-    for (let i = 0; i < fullStars; i++) {
-        starsHTML += '<i class="fas fa-star"></i>';
-    }
-    
-    // Meia estrela
-    if (hasHalfStar) {
-        starsHTML += '<i class="fas fa-star-half-alt"></i>';
-    }
-    
-    // Estrelas vazias
-    for (let i = 0; i < emptyStars; i++) {
-        starsHTML += '<i class="far fa-star"></i>';
-    }
-    
-    return `
-        <div class="rating">
-            ${starsHTML}
-            <span>(${reviewCount})</span>
-        </div>
-    `;
-}
+
 function createAlert(product, currentPrice) {
     const targetPrice = parseFloat(prompt(`Defina o preço alvo para ${product} (atual: R$ ${currentPrice.toFixed(2)}):`));
 
@@ -431,18 +424,14 @@ function removeAlert(alertId) {
 // =============================================
 // Modal de Produto
 // =============================================
-
 function showProductModal(productData) {
     const productName = productData.element.querySelector('h3').textContent;
     const productImage = productData.element.querySelector('img').src;
     const productPrice = productData.element.querySelector('.price').textContent;
 
-    // Preenche o modal
     document.getElementById('modal-product-name').textContent = productName;
     document.getElementById('modal-product-image').src = productImage;
     document.getElementById('modal-product-price').textContent = `Preço: ${productPrice}`;
-
-    // Mostra o modal
     document.getElementById('product-modal').style.display = 'flex';
 }
 
@@ -457,3 +446,28 @@ window.onclick = function(event) {
         closeProductModal();
     }
 };
+
+// =============================================
+// Renderização de Avaliações
+// =============================================
+function renderRating(ratingValue, reviewCount) {
+    const fullStars = Math.floor(ratingValue);
+    const hasHalfStar = (ratingValue - fullStars) >= 0.5;
+    const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+    
+    let starsHTML = '';
+    
+    for (let i = 0; i < fullStars; i++) {
+        starsHTML += '<i class="fas fa-star"></i>';
+    }
+    
+    if (hasHalfStar) {
+        starsHTML += '<i class="fas fa-star-half-alt"></i>';
+    }
+    
+    for (let i = 0; i < emptyStars; i++) {
+        starsHTML += '<i class="far fa-star"></i>';
+    }
+    
+    return starsHTML + `<span>(${reviewCount})</span>`;
+}

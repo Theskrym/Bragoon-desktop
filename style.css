@@ -444,3 +444,43 @@ footer {
         display: none;
     }
 }
+
+/* Adicione isso ao seu style.css */
+.filter-subgroup {
+    margin-left: 1.04%; /* 20px/1920 */
+    border-left: 2px solid #b08c43;
+    padding-left: 0.52%; /* 10px/1920 */
+    margin-top: 0.52%; /* 10px/1920 */
+}
+
+.filter-dropdown-btn {
+    background: none;
+    border: none;
+    color: #251708;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    padding: 0.26% 0; /* 5px/1920 */
+}
+
+.filter-dropdown-btn::after {
+    content: "▼";
+    font-size: 0.63%; /* 12px/1920 */
+    margin-left: auto;
+}
+
+.filter-dropdown-btn.active::after {
+    content: "▲";
+}
+
+.filter-dropdown-content {
+    display: none;
+    padding: 0.52%; /* 10px/1920 */
+}
+
+.filter-dropdown-content.show {
+    display: block;
+}
