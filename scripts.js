@@ -1,16 +1,18 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', async function() {
     // =============================================
     // Configuração Inicial
     // =============================================
-    const header = document.querySelector('header');
-    const main = document.querySelector('main');
-    if (header && main) {
-        const headerHeight = header.offsetHeight;
-        main.style.paddingTop = `${headerHeight}px`;
-    }
+    const initializeLayout = () => {
+        const header = document.querySelector('header');
+        const main = document.querySelector('main');
+        if (header && main) {
+            const headerHeight = header.offsetHeight;
+            main.style.paddingTop = `${headerHeight}px`;
+        }
+    };
 
     // =============================================
-    // Listas de Componentes para Filtros Dinâmicos
+    // Constantes e Variáveis Globais
     // =============================================
     const nvidiaGPUs = [
         "GT 210", "GT 220", "GT 240", "GTS 250", "GTX 260", "GTX 275", "GTX 280", "GTX 285", "GTX 295",
@@ -39,10 +41,50 @@ document.addEventListener('DOMContentLoaded', function() {
         "Arc A310", "Arc A380", "Arc A580", "Arc A750", "Arc A770",
         "Arc B570", "Arc B580", "Arc B580", "Arc B750", "Arc B770",
     ];
+
+    let currentPage = 1;
+    const itemsPerPage = 12;
+    let priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
+
     // =============================================
-    // Ordenação de Produtos
+    // Funções de UI
     // =============================================
-    function sortProducts() {
+    const showLoader = () => {
+        const loader = document.getElementById('loading');
+        if (loader) loader.style.display = 'flex';
+    };
+
+    const hideLoader = () => {
+        const loader = document.getElementById('loading');
+        if (loader) loader.style.display = 'none';
+    };
+
+    const renderRating = (ratingValue, reviewCount) => {
+        const fullStars = Math.floor(ratingValue);
+        const hasHalfStar = (ratingValue - fullStars) >= 0.5;
+        const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+        
+        let starsHTML = '';
+        
+        for (let i = 0; i < fullStars; i++) {
+            starsHTML += '<i class="fas fa-star"></i>';
+        }
+        
+        if (hasHalfStar) {
+            starsHTML += '<i class="fas fa-star-half-alt"></i>';
+        }
+        
+        for (let i = 0; i < emptyStars; i++) {
+            starsHTML += '<i class="far fa-star"></i>';
+        }
+        
+        return starsHTML + `<span>(${reviewCount})</span>`;
+    };
+
+    // =============================================
+    // Funções de Filtro e Ordenação
+    // =============================================
+    const sortProducts = () => {
         const sortOrder = document.getElementById('sort-select').value;
         const container = document.getElementById('parts-container');
         const cards = Array.from(container.querySelectorAll('.part-card[style="display: block"]'));
@@ -60,15 +102,59 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         
         cards.forEach(card => container.appendChild(card));
-    }
+    };
+
+    const applyFilters = async (selectedMenu = '', selectedType = '') => {
+        showLoader();
+        
+        // Usando setTimeout para permitir que a UI atualize antes do processamento pesado
+        await new Promise(resolve => setTimeout(resolve, 0));
+        
+        const selectedStores = Array.from(document.querySelectorAll('input[name="store"]:checked')).map(el => el.value);
+        const selectedFilters = Array.from(document.querySelectorAll('input[name="filter"]:checked')).map(el => el.value);
+        const selectedSubfilters = Array.from(document.querySelectorAll('input[name="subfilter"]:checked')).map(el => ({
+            value: el.value,
+            parent: el.getAttribute('data-parent')
+        }));
+        const searchQuery = document.getElementById('search-input').value.toLowerCase();
+        
+        document.querySelectorAll('.part-card').forEach(card => {
+            const cardMenu = card.getAttribute('data-menu');
+            const cardType = card.getAttribute('data-type');
+            const cardStore = card.getAttribute('data-store');
+            const cardFilter = card.getAttribute('data-filter');
+            const cardSubfilter = card.getAttribute('data-subfilter');
+            const cardName = card.querySelector('h3').textContent.toLowerCase();
+            
+            const menuMatch = !selectedMenu || cardMenu === selectedMenu;
+            const typeMatch = !selectedType || cardType === selectedType;
+            const storeMatch = selectedStores.length === 0 || selectedStores.includes(cardStore);
+            const nameMatch = !searchQuery || cardName.includes(searchQuery);
+            
+            let filterMatch = selectedFilters.length === 0 && selectedSubfilters.length === 0;
+            
+            if (!filterMatch && selectedFilters.length > 0) {
+                filterMatch = selectedFilters.includes(cardFilter);
+            }
+            
+            if (!filterMatch && selectedSubfilters.length > 0) {
+                filterMatch = selectedSubfilters.some(
+                    sub => sub.value === cardSubfilter && sub.parent === cardFilter
+                );
+            }
+            
+            card.style.display = (menuMatch && typeMatch && storeMatch && filterMatch && nameMatch) ? 'block' : 'none';
+        });
+        
+        sortProducts();
+        updatePagination();
+        hideLoader();
+    };
 
     // =============================================
-    // Paginação
+    // Paginação (mantendo a original)
     // =============================================
-    let currentPage = 1;
-    const itemsPerPage = 12;
-
-    function updatePagination() {
+    const updatePagination = () => {
         const visibleCards = document.querySelectorAll('.part-card[style="display: block"]');
         const totalPages = Math.ceil(visibleCards.length / itemsPerPage) || 1;
         
@@ -81,201 +167,113 @@ document.addEventListener('DOMContentLoaded', function() {
             const page = Math.floor(index / itemsPerPage) + 1;
             card.style.display = page === currentPage ? 'block' : 'none';
         });
-    }
+    };
 
-    function goToPrevPage() {
+    const goToPrevPage = () => {
         if (currentPage > 1) {
             currentPage--;
             updatePagination();
         }
-    }
+    };
 
-    function goToNextPage() {
+    const goToNextPage = () => {
         const totalPages = parseInt(document.getElementById('total-pages').textContent);
         if (currentPage < totalPages) {
             currentPage++;
             updatePagination();
         }
-    }
-
-    // =============================================
-    // Loader
-    // =============================================
-    function showLoader() {
-        const loader = document.getElementById('loading');
-        if (loader) loader.style.display = 'flex';
-    }
-
-    function hideLoader() {
-        const loader = document.getElementById('loading');
-        if (loader) loader.style.display = 'none';
-    }
-
-    // =============================================
-    // Dropdowns de Menu
-    // =============================================
-    function setupMenuDropdowns() {
-        document.querySelectorAll('.type-dropdown a').forEach(link => {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                const menu = this.getAttribute('data-menu');
-                const type = this.getAttribute('data-type');
-                
-                document.querySelectorAll('.type-dropdown a').forEach(item => {
-                    item.classList.remove('active');
-                });
-                
-                this.classList.add('active');
-                applyFilters(menu, type);
-                updateDynamicFilters(type);
-            });
-        });
-    }
+    };
 
     // =============================================
     // Filtros Dinâmicos
     // =============================================
-    // Modifique a função updateDynamicFilters no scripts.js
-function updateDynamicFilters(selectedType) {
-    const filterContainer = document.getElementById('filter-filters');
-    const filterGroup = document.getElementById('filter-filters-container');
-    
-    if (!selectedType) {
-        filterGroup.style.display = 'none';
-        return;
-    }
-    
-    // Agrupar filters e subfilters
-    const filterMap = new Map();
-    
-    document.querySelectorAll(`.part-card[data-type="${selectedType}"]`).forEach(card => {
-        const filter = card.getAttribute('data-filter');
-        const subfilter = card.getAttribute('data-subfilter');
+    const updateDynamicFilters = (selectedType) => {
+        const filterContainer = document.getElementById('filter-filters');
+        const filterGroup = document.getElementById('filter-filters-container');
         
-        if (filter) {
-            if (!filterMap.has(filter)) {
-                filterMap.set(filter, new Set());
-            }
-            if (subfilter) {
-                filterMap.get(filter).add(subfilter);
-            }
+        if (!selectedType) {
+            filterGroup.style.display = 'none';
+            return;
         }
-    });
-    
-    if (filterMap.size > 0) {
-        filterContainer.innerHTML = '';
         
-        filterMap.forEach((subfilters, filter) => {
-            if (subfilters.size > 0) {
-                // Filtro com subfiltros (dropdown)
-                filterContainer.innerHTML += `
-                    <div class="filter-group">
-                        <button class="filter-dropdown-btn">${filter}</button>
-                        <div class="filter-dropdown-content" id="dropdown-${filter.replace(/\s+/g, '-')}">
-                            ${Array.from(subfilters).map(sub => `
-                                <label class="filter-subgroup">
-                                    <input type="checkbox" name="subfilter" value="${sub}" data-parent="${filter}">
-                                    ${sub}
-                                </label>
-                            `).join('')}
+        const filterMap = new Map();
+        
+        document.querySelectorAll(`.part-card[data-type="${selectedType}"]`).forEach(card => {
+            const filter = card.getAttribute('data-filter');
+            const subfilter = card.getAttribute('data-subfilter');
+            
+            if (filter) {
+                if (!filterMap.has(filter)) {
+                    filterMap.set(filter, new Set());
+                }
+                if (subfilter) {
+                    filterMap.get(filter).add(subfilter);
+                }
+            }
+        });
+        
+        if (filterMap.size > 0) {
+            filterContainer.innerHTML = '';
+            
+            filterMap.forEach((subfilters, filter) => {
+                if (subfilters.size > 0) {
+                    filterContainer.innerHTML += `
+                        <div class="filter-group">
+                            <button class="filter-dropdown-btn">${filter}</button>
+                            <div class="filter-dropdown-content" id="dropdown-${filter.replace(/\s+/g, '-')}">
+                                ${Array.from(subfilters).map(sub => `
+                                    <label class="filter-subgroup">
+                                        <input type="checkbox" name="subfilter" value="${sub}" data-parent="${filter}">
+                                        ${sub}
+                                    </label>
+                                `).join('')}
+                            </div>
                         </div>
-                    </div>
-                `;
-            } else {
-                // Filtro sem subfiltros (checkbox normal)
-                filterContainer.innerHTML += `
-                    <label>
-                        <input type="checkbox" name="filter" value="${filter}">
-                        ${filter}
-                    </label><br>
-                `;
-            }
-        });
-        
-        filterGroup.style.display = 'block';
-        setupFilterEvents();
-    } else {
-        filterGroup.style.display = 'none';
-    }
-}
-
-// Adicione esta função para configurar eventos dos dropdowns
-function setupFilterDropdowns() {
-    document.querySelectorAll('.filter-dropdown-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            this.classList.toggle('active');
-            const dropdownId = `dropdown-${this.textContent.replace(/\s+/g, '-')}`;
-            const dropdown = document.getElementById(dropdownId);
-            if (dropdown) {
-                dropdown.classList.toggle('show');
-            }
-        });
-    });
-}
-
-// Atualize a função applyFilters para lidar com subfiltros
-function applyFilters(selectedMenu = '', selectedType = '') {
-    showLoader();
-    
-    const selectedStores = Array.from(document.querySelectorAll('input[name="store"]:checked')).map(el => el.value);
-    const selectedFilters = Array.from(document.querySelectorAll('input[name="filter"]:checked')).map(el => el.value);
-    const selectedSubfilters = Array.from(document.querySelectorAll('input[name="subfilter"]:checked')).map(el => ({
-        value: el.value,
-        parent: el.getAttribute('data-parent')
-    }));
-    const searchQuery = document.getElementById('search-input').value.toLowerCase();
-    
-    document.querySelectorAll('.part-card').forEach(card => {
-        const cardMenu = card.getAttribute('data-menu');
-        const cardType = card.getAttribute('data-type');
-        const cardStore = card.getAttribute('data-store');
-        const cardFilter = card.getAttribute('data-filter');
-        const cardSubfilter = card.getAttribute('data-subfilter');
-        const cardName = card.querySelector('h3').textContent.toLowerCase();
-        
-        const menuMatch = !selectedMenu || cardMenu === selectedMenu;
-        const typeMatch = !selectedType || cardType === selectedType;
-        const storeMatch = selectedStores.length === 0 || selectedStores.includes(cardStore);
-        const nameMatch = !searchQuery || cardName.includes(searchQuery);
-        
-        // Verificar filtros e subfiltros
-        let filterMatch = selectedFilters.length === 0 && selectedSubfilters.length === 0;
-        
-        // Verificar filtros principais
-        if (!filterMatch && selectedFilters.length > 0) {
-            filterMatch = selectedFilters.includes(cardFilter);
+                    `;
+                } else {
+                    filterContainer.innerHTML += `
+                        <label>
+                            <input type="checkbox" name="filter" value="${filter}">
+                            ${filter}
+                        </label><br>
+                    `;
+                }
+            });
+            
+            filterGroup.style.display = 'block';
+            setupFilterEvents();
+        } else {
+            filterGroup.style.display = 'none';
         }
-        
-        // Verificar subfiltros
-        if (!filterMatch && selectedSubfilters.length > 0) {
-            filterMatch = selectedSubfilters.some(
-                sub => sub.value === cardSubfilter && sub.parent === cardFilter
-            );
-        }
-        
-        card.style.display = (menuMatch && typeMatch && storeMatch && filterMatch && nameMatch) ? 'block' : 'none';
-    });
-    
-    sortProducts();
-    updatePagination();
-    hideLoader();
-}
+    };
 
-// Atualize a função setupFilterEvents
-function setupFilterEvents() {
-    document.querySelectorAll('input[name="filter"], input[name="subfilter"]').forEach(checkbox => {
-        checkbox.addEventListener('change', () => {
-            currentPage = 1;
-            applyFilters();
+    const setupFilterDropdowns = () => {
+        document.querySelectorAll('.filter-dropdown-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                this.classList.toggle('active');
+                const dropdownId = `dropdown-${this.textContent.replace(/\s+/g, '-')}`;
+                const dropdown = document.getElementById(dropdownId);
+                if (dropdown) {
+                    dropdown.classList.toggle('show');
+                }
+            });
         });
-    });
-    setupFilterDropdowns();
-}
+    };
+
+    const setupFilterEvents = () => {
+        document.querySelectorAll('input[name="filter"], input[name="subfilter"]').forEach(checkbox => {
+            checkbox.addEventListener('change', () => {
+                currentPage = 1;
+                applyFilters();
+            });
+        });
+        setupFilterDropdowns();
+    };
 
     // =============================================
-    // Filtros Dinâmicos para GPUs (específico)
+    // Filtros Específicos para GPUs
     // =============================================
-    function generateDynamicFilters(selectedType) {
+    const generateDynamicFilters = (selectedType) => {
         const dynamicFiltersContainer = document.getElementById('dynamic-filters');
         dynamicFiltersContainer.innerHTML = '';
 
@@ -296,13 +294,12 @@ function setupFilterEvents() {
                     </div>
                 `;
                 break;
-            // Outros casos podem ser adicionados aqui
         }
 
         setupCheckboxEvents();
-    }
+    };
 
-    function generateGPUList(gpuList, brand) {
+    const generateGPUList = (gpuList, brand) => {
         const visibleCount = 5;
         const reversedList = [...gpuList].reverse();
         const hiddenGPUs = reversedList.slice(visibleCount);
@@ -328,51 +325,84 @@ function setupFilterEvents() {
                 ${showMoreButton}
             </div>
         `;
-    }
+    };
 
-    function setupCheckboxEvents() {
+    const setupCheckboxEvents = () => {
         document.querySelectorAll('#dynamic-filters input[type="checkbox"]').forEach(checkbox => {
             checkbox.addEventListener('change', () => {
                 currentPage = 1;
                 applyFilters();
             });
         });
-    }
+    };
+
+    // =============================================
+    // Menu Dropdowns
+    // =============================================
+    const setupMenuDropdowns = () => {
+        document.querySelectorAll('.type-dropdown a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const menu = this.getAttribute('data-menu');
+                const type = this.getAttribute('data-type');
+                
+                document.querySelectorAll('.type-dropdown a').forEach(item => {
+                    item.classList.remove('active');
+                });
+                
+                this.classList.add('active');
+                applyFilters(menu, type);
+                updateDynamicFilters(type);
+                generateDynamicFilters(type);
+            });
+        });
+    };
 
     // =============================================
     // Event Listeners
     // =============================================
-    document.getElementById('search-input').addEventListener('input', () => {
-        currentPage = 1;
-        applyFilters();
-    });
-
-    document.getElementById('search-button').addEventListener('click', () => {
-        currentPage = 1;
-        applyFilters();
-    });
-
-    document.getElementById('sort-select').addEventListener('change', () => {
-        currentPage = 1;
-        sortProducts();
-        updatePagination();
-    });
-
-    document.getElementById('prev-page').addEventListener('click', goToPrevPage);
-    document.getElementById('next-page').addEventListener('click', goToNextPage);
-
-    document.querySelectorAll('input[name="store"]').forEach(checkbox => {
-        checkbox.addEventListener('change', () => {
+    const setupEventListeners = () => {
+        document.getElementById('search-input').addEventListener('input', () => {
             currentPage = 1;
             applyFilters();
         });
-    });
+
+        document.getElementById('search-button').addEventListener('click', () => {
+            currentPage = 1;
+            applyFilters();
+        });
+
+        document.getElementById('sort-select').addEventListener('change', () => {
+            currentPage = 1;
+            sortProducts();
+            updatePagination();
+        });
+
+        document.getElementById('prev-page').addEventListener('click', goToPrevPage);
+        document.getElementById('next-page').addEventListener('click', goToNextPage);
+
+        document.querySelectorAll('input[name="store"]').forEach(checkbox => {
+            checkbox.addEventListener('change', () => {
+                currentPage = 1;
+                applyFilters();
+            });
+        });
+    };
 
     // =============================================
     // Inicialização
     // =============================================
-    setupMenuDropdowns();
-    updatePagination();
+    const initialize = async () => {
+        initializeLayout();
+        setupMenuDropdowns();
+        setupEventListeners();
+        updatePagination();
+        
+        // Mostrar todos os produtos inicialmente
+        await applyFilters();
+    };
+
+    await initialize();
 });
 
 // =============================================
@@ -391,12 +421,7 @@ window.toggleMoreGPU = function(brand) {
     }
 };
 
-// =============================================
-// Sistema de Alertas
-// =============================================
-let priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
-
-function createAlert(product, currentPrice) {
+window.createAlert = function(product, currentPrice) {
     const targetPrice = parseFloat(prompt(`Defina o preço alvo para ${product} (atual: R$ ${currentPrice.toFixed(2)}):`));
 
     if (isNaN(targetPrice)) {
@@ -411,20 +436,19 @@ function createAlert(product, currentPrice) {
         date: new Date().toISOString()
     };
 
+    const priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
     priceAlerts.push(newAlert);
     localStorage.setItem('priceAlerts', JSON.stringify(priceAlerts));
     alert('Alerta criado com sucesso!');
-}
+};
 
-function removeAlert(alertId) {
+window.removeAlert = function(alertId) {
+    let priceAlerts = JSON.parse(localStorage.getItem('priceAlerts')) || [];
     priceAlerts = priceAlerts.filter(alert => alert.id !== alertId);
     localStorage.setItem('priceAlerts', JSON.stringify(priceAlerts));
-}
+};
 
-// =============================================
-// Modal de Produto
-// =============================================
-function showProductModal(productData) {
+window.showProductModal = function(productData) {
     const productName = productData.element.querySelector('h3').textContent;
     const productImage = productData.element.querySelector('img').src;
     const productPrice = productData.element.querySelector('.price').textContent;
@@ -433,41 +457,15 @@ function showProductModal(productData) {
     document.getElementById('modal-product-image').src = productImage;
     document.getElementById('modal-product-price').textContent = `Preço: ${productPrice}`;
     document.getElementById('product-modal').style.display = 'flex';
-}
+};
 
-function closeProductModal() {
+window.closeProductModal = function() {
     document.getElementById('product-modal').style.display = 'none';
-}
+};
 
-// Evento para fechar o modal ao clicar fora
 window.onclick = function(event) {
     const modal = document.getElementById('product-modal');
     if (event.target === modal) {
         closeProductModal();
     }
 };
-
-// =============================================
-// Renderização de Avaliações
-// =============================================
-function renderRating(ratingValue, reviewCount) {
-    const fullStars = Math.floor(ratingValue);
-    const hasHalfStar = (ratingValue - fullStars) >= 0.5;
-    const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
-    
-    let starsHTML = '';
-    
-    for (let i = 0; i < fullStars; i++) {
-        starsHTML += '<i class="fas fa-star"></i>';
-    }
-    
-    if (hasHalfStar) {
-        starsHTML += '<i class="fas fa-star-half-alt"></i>';
-    }
-    
-    for (let i = 0; i < emptyStars; i++) {
-        starsHTML += '<i class="far fa-star"></i>';
-    }
-    
-    return starsHTML + `<span>(${reviewCount})</span>`;
-}
